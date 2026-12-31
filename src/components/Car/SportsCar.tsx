@@ -191,7 +191,7 @@ export default function SportsCar({ input, paused, resetToken, onSpeed, bodyRef 
     if (!car || !visual.current) return
     if (resetToken !== lastReset.current) {
       lastReset.current = resetToken
-      car.setTranslation({ x: 0, y: 0.8, z: 0 }, true)
+      car.setTranslation({ x: -30, y: 0.8, z: 0 }, true)
       car.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true)
       car.setLinvel({ x: 0, y: 0, z: 0 }, true)
       car.setAngvel({ x: 0, y: 0, z: 0 }, true)
@@ -205,7 +205,7 @@ export default function SportsCar({ input, paused, resetToken, onSpeed, bodyRef 
     visual.current.rotation.z += (tiltTarget - visual.current.rotation.z) * 0.12
   })
 
-  return <RigidBody ref={body} colliders={false} position={[0, 0.8, 0]} mass={tune.mass} linearDamping={tune.body.linearDamping} angularDamping={tune.body.angularDamping} friction={0.1} restitution={0.02} ccd>
+  return <RigidBody ref={body} colliders={false} position={[-30, 0.8, 0]} mass={tune.mass} linearDamping={tune.body.linearDamping} angularDamping={tune.body.angularDamping} friction={0.1} restitution={0.02} ccd>
     <CuboidCollider args={[0.91, 0.34, 2.08]} position={[0, 0.02, 0]} friction={0.15} restitution={0.02} />
     <group ref={visual}><CarModel controller={vehicle} steering={steering} braking={braking} drift={drift} /></group>
   </RigidBody>
