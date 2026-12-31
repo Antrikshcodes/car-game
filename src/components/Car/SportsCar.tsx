@@ -1,26 +1,72 @@
-import { useRef } from 'react'
-import { Group } from 'three'
+import { useEffect, useRef } from 'react'
+import { Group, Mesh, MeshStandardMaterial } from 'three'
 import { useFrame } from '@react-three/fiber'
-import { CuboidCollider, RigidBody, type RapierRigidBody } from '@react-three/rapier'
+import { CuboidCollider, RigidBody, useBeforePhysicsStep, useRapier, type RapierRigidBody } from '@react-three/rapier'
+import type { DynamicRayCastVehicleController } from '@dimforge/rapier3d-compat'
 import type { DriveInput } from '../../game/controls/useDriveInput'
+import { vehicleConfig as tune } from '../../game/config/vehicleConfig'
 
 type Props = { input: React.MutableRefObject<DriveInput>; paused: boolean; resetToken: number; onSpeed: (speed: number) => void; bodyRef: React.RefObject<RapierRigidBody> }
+type ControllerRef = React.MutableRefObject<DynamicRayCastVehicleController | null>
 const paint = '#b93832'
 
-function Wheel({ x, z, front, speedRef, steering }: { x: number; z: number; front?: boolean; speedRef: React.MutableRefObject<number>; steering: React.MutableRefObject<number> }) {
-  const wheel = useRef<Group>(null)
-  useFrame((_, dt) => {
-    if (!wheel.current) return
-    wheel.current.rotation.x -= speedRef.current * dt / 0.34
-    wheel.current.rotation.y = front ? steering.current * 0.42 : 0
+function BrakeLight({ x, braking }: { x: number; braking: React.MutableRefObject<boolean> }) {
+  const material = useRef<MeshStandardMaterial>(null)
+  useFrame(() => {
+    if (material.current) material.current.emissiveIntensity = braking.current ? 2.2 : 0.42
   })
-  return <group ref={wheel} position={[x, -0.22, z]}>
-    <mesh rotation={[0, 0, Math.PI / 2]} castShadow><cylinderGeometry args={[0.34, 0.34, 0.2, 20]} /><meshStandardMaterial color="#17191a" roughness={0.82} /></mesh>
-    <mesh rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.19, 0.19, 0.207, 16]} /><meshStandardMaterial color="#a9afb0" metalness={0.85} roughness={0.25} /></mesh>
+  return <mesh position={[x, 0.02, 2.14]}>
+    <boxGeometry args={[0.42, 0.15, 0.12]} />
+    <meshStandardMaterial ref={material} color="#df4336" emissive="#c51d13" emissiveIntensity={0.42} />
+  </mesh>
+}
+
+function Wheel({ index, x, z, front, controller, steering }: { index: number; x: number; z: number; front: boolean; controller: ControllerRef; steering: React.MutableRefObject<number> }) {
+  const wheel = useRef<Group>(null)
+  useFrame(() => {
+    const node = wheel.current
+    const vehicle = controller.current
+    if (!node || !vehicle) return
+    const suspension = vehicle.wheelSuspensionLength(index) ?? tune.wheel.restLength
+    node.position.y = tune.body.suspensionVisualBase - suspension
+    node.rotation.y = front ? steering.current : 0
+    node.rotation.x = -(vehicle.wheelRotation(index) ?? 0)
+  })
+  return <group ref={wheel} position={[x, tune.body.suspensionVisualBase - tune.wheel.restLength, z]}>
+    <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+      <cylinderGeometry args={[tune.wheel.radius, tune.wheel.radius, 0.2, 20]} />
+      <meshStandardMaterial color="#17191a" roughness={0.82} />
+    </mesh>
+    <mesh rotation={[0, 0, Math.PI / 2]}>
+      <cylinderGeometry args={[0.19, 0.19, 0.207, 16]} />
+      <meshStandardMaterial color="#a9afb0" metalness={0.85} roughness={0.25} />
+    </mesh>
   </group>
 }
 
-function CarModel({ speedRef, steering }: { speedRef: React.MutableRefObject<number>; steering: React.MutableRefObject<number> }) {
+function DriftSmoke({ side, intensity }: { side: number; intensity: React.MutableRefObject<number> }) {
+  const puff = useRef<Mesh>(null)
+  const material = useRef<MeshStandardMaterial>(null)
+  const phase = useRef(side * 0.73)
+  useFrame((_, dt) => {
+    const amount = intensity.current
+    phase.current = (phase.current + dt * (0.7 + amount * 2.8)) % 1
+    if (puff.current) {
+      puff.current.visible = amount > 0.03
+      const scale = 0.18 + phase.current * 0.65 * amount
+      puff.current.scale.setScalar(scale)
+      puff.current.position.y = -0.04 + phase.current * 0.48
+      puff.current.position.x = side * 0.88 + Math.sin(phase.current * 5 + side) * 0.08
+    }
+    if (material.current) material.current.opacity = amount * (1 - phase.current) * 0.42
+  })
+  return <mesh ref={puff} position={[side * 0.88, 0, 1.28]} visible={false}>
+    <sphereGeometry args={[1, 8, 6]} />
+    <meshStandardMaterial ref={material} color="#c8c9c5" transparent opacity={0} depthWrite={false} roughness={1} />
+  </mesh>
+}
+
+function CarModel({ controller, steering, braking, drift }: { controller: ControllerRef; steering: React.MutableRefObject<number>; braking: React.MutableRefObject<boolean>; drift: React.MutableRefObject<number> }) {
   const glass = '#172a30'
   return <group>
     <mesh position={[0, -0.03, 0]} castShadow receiveShadow><boxGeometry args={[1.9, 0.48, 4.25]} /><meshStandardMaterial color={paint} metalness={0.68} roughness={0.27} /></mesh>
@@ -29,13 +75,13 @@ function CarModel({ speedRef, steering }: { speedRef: React.MutableRefObject<num
     <mesh position={[0, 0.59, 0.78]} rotation={[0.2, 0, 0]}><boxGeometry args={[1.42, 0.48, 0.045]} /><meshStandardMaterial color={glass} metalness={0.3} roughness={0.2} transparent opacity={0.7} /></mesh>
     <mesh position={[0, 0.3, 1.35]}><boxGeometry args={[1.88, 0.18, 0.22]} /><meshStandardMaterial color="#8b2525" metalness={0.4} /></mesh>
     <mesh position={[0, 0.02, -2.1]}><boxGeometry args={[1.5, 0.18, 0.16]} /><meshStandardMaterial color="#e4ddc2" emissive="#e4ddc2" emissiveIntensity={0.65} /></mesh>
-    {[-0.66, 0.66].map(x => <mesh key={x} position={[x, 0.02, 2.14]}><boxGeometry args={[0.42, 0.15, 0.12]} /><meshStandardMaterial color="#df4336" emissive="#c51d13" emissiveIntensity={0.75} /></mesh>)}
-    {[-1, 1].map(side => <group key={side}>
+    {[-0.66, 0.66].map(x => <BrakeLight key={x} x={x} braking={braking} />)}
+    {[-1, 1].map((side, sideIndex) => <group key={side}>
       <mesh position={[side * 1.04, 0.32, -0.72]}><boxGeometry args={[0.32, 0.16, 0.3]} /><meshStandardMaterial color={paint} metalness={0.5} /></mesh>
-      <Wheel x={side * 0.98} z={-1.35} front speedRef={speedRef} steering={steering} />
-      <Wheel x={side * 0.98} z={1.35} speedRef={speedRef} steering={steering} />
+      <Wheel index={sideIndex} x={side * tune.wheel.connection.x} z={tune.wheel.connection.frontZ} front controller={controller} steering={steering} />
+      <Wheel index={sideIndex + 2} x={side * tune.wheel.connection.x} z={tune.wheel.connection.rearZ} front={false} controller={controller} steering={steering} />
+      <DriftSmoke side={side} intensity={drift} />
     </group>)}
-    {/* Driver silhouette, kept inside the cabin */}
     <mesh position={[-0.42, 0.48, 0.1]} castShadow><sphereGeometry args={[0.18, 12, 10]} /><meshStandardMaterial color="#161a1c" roughness={0.9} /></mesh>
     <mesh position={[-0.42, 0.19, 0.1]}><capsuleGeometry args={[0.16, 0.36, 4, 8]} /><meshStandardMaterial color="#252a2b" roughness={0.85} /></mesh>
     <mesh position={[-0.42, 0.3, -0.3]} rotation={[0.05, 0, 0.2]}><torusGeometry args={[0.2, 0.025, 8, 18]} /><meshStandardMaterial color="#181b1b" metalness={0.2} /></mesh>
@@ -43,52 +89,124 @@ function CarModel({ speedRef, steering }: { speedRef: React.MutableRefObject<num
 }
 
 export default function SportsCar({ input, paused, resetToken, onSpeed, bodyRef }: Props) {
+  const { world } = useRapier()
   const body = bodyRef
   const visual = useRef<Group>(null)
-  const speedRef = useRef(0)
+  const vehicle = useRef<DynamicRayCastVehicleController | null>(null)
   const steering = useRef(0)
-  const lastReset = useRef(resetToken)
+  const throttle = useRef(0)
+  const brake = useRef(0)
+  const braking = useRef(false)
+  const drift = useRef(0)
   const speedClock = useRef(0)
-  useFrame((_, dt) => {
+  const lastReset = useRef(resetToken)
+
+  useEffect(() => {
+    if (!body.current) return
+    const controller = world.createVehicleController(body.current)
+    controller.indexUpAxis = 1
+    controller.setIndexForwardAxis = 2
+    for (const [index, side] of [-1, 1, -1, 1].entries()) {
+      const front = index < 2
+      controller.addWheel(
+        { x: side * tune.wheel.connection.x, y: tune.wheel.connection.y, z: front ? tune.wheel.connection.frontZ : tune.wheel.connection.rearZ },
+        { x: 0, y: -1, z: 0 },
+        { x: -1, y: 0, z: 0 },
+        tune.wheel.restLength,
+        tune.wheel.radius,
+      )
+      controller.setWheelMaxSuspensionTravel(index, tune.wheel.maxTravel)
+      controller.setWheelSuspensionStiffness(index, tune.wheel.suspensionStiffness)
+      controller.setWheelSuspensionCompression(index, tune.wheel.compressionDamping)
+      controller.setWheelSuspensionRelaxation(index, tune.wheel.relaxationDamping)
+      controller.setWheelMaxSuspensionForce(index, tune.wheel.maxSuspensionForce)
+      controller.setWheelFrictionSlip(index, tune.wheel.frictionSlip)
+      controller.setWheelSideFrictionStiffness(index, tune.wheel.sideGrip)
+    }
+    vehicle.current = controller
+    return () => {
+      world.removeVehicleController(controller)
+      if (vehicle.current === controller) vehicle.current = null
+    }
+  }, [body, world])
+
+  useBeforePhysicsStep((stepWorld) => {
     const car = body.current
-    if (!car) return
+    const controller = vehicle.current
+    if (!car || !controller || paused) return
+    const dt = stepWorld.timestep
+    const rotation = car.rotation()
+    const yaw = 2 * Math.atan2(rotation.y, rotation.w)
+    const velocity = car.linvel()
+    const forwardSpeed = -Math.sin(yaw) * velocity.x - Math.cos(yaw) * velocity.z
+    const controls = input.current
+    const speed = Math.abs(forwardSpeed)
+    const wantsReverse = controls.reverse && speed < 0.8
+    const wantsForward = controls.forward && forwardSpeed > -0.8
+    const requestedThrottle = wantsForward ? 1 : wantsReverse ? -1 : 0
+    const response = requestedThrottle === 0 ? tune.engine.releaseResponse : tune.engine.accelerationResponse
+    throttle.current += (requestedThrottle - throttle.current) * Math.min(1, response * dt)
+
+    const isServiceBraking = (controls.reverse && forwardSpeed > 0.8) || (controls.forward && forwardSpeed < -0.8)
+    const requestedBrake = Number(isServiceBraking)
+    brake.current += (requestedBrake - brake.current) * Math.min(1, tune.brakes.response * dt)
+    braking.current = brake.current > 0.08 || controls.handbrake
+
+    const maxSpeed = controls.boost ? tune.engine.boostSpeed : tune.engine.maxSpeed
+    const speedRatio = Math.min(1, speed / maxSpeed)
+    const torqueCurve = speedRatio < 0.62 ? 1 : Math.max(0.08, 1 - (speedRatio - 0.62) * 2.4)
+    const limiter = speed < maxSpeed || Math.sign(throttle.current) !== Math.sign(forwardSpeed || throttle.current) ? 1 : 0
+    const engineForce = throttle.current * tune.engine.rearWheelForce * torqueCurve * limiter
+    const targetSteer = Number(controls.left) - Number(controls.right)
+    const highSpeedBlend = Math.min(1, speed / 44)
+    const steerLimit = tune.steering.maxAngle + (tune.steering.highSpeedAngle - tune.steering.maxAngle) * highSpeedBlend
+    const steerResponse = targetSteer === 0 ? tune.steering.returnResponse : tune.steering.response
+    steering.current += (targetSteer * steerLimit - steering.current) * Math.min(1, steerResponse * dt)
+    const handbrakeAmount = controls.handbrake ? 1 : 0
+    const driftTarget = controls.handbrake && speed > tune.drift.smokeStartSpeed
+      ? Math.min(1, (speed / 18) * (0.38 + Math.abs(targetSteer) * 0.62))
+      : 0
+    drift.current += (driftTarget - drift.current) * Math.min(1, dt * (driftTarget > drift.current ? 7 : 2.4))
+
+    for (let index = 0; index < 4; index += 1) {
+      const front = index < 2
+      const rear = !front
+      controller.setWheelSteering(index, front ? -steering.current : 0)
+      controller.setWheelEngineForce(index, rear ? -engineForce * 0.5 : 0)
+      const serviceBrake = front ? tune.brakes.frontForce : tune.brakes.rearForce
+      controller.setWheelBrake(index, brake.current * serviceBrake + (rear ? handbrakeAmount * tune.brakes.handbrakeForce : 0))
+      const sideGrip = rear ? tune.wheel.sideGrip * (1 - drift.current * (1 - tune.drift.rearGrip)) : tune.wheel.sideGrip
+      controller.setWheelSideFrictionStiffness(index, sideGrip)
+    }
+    controller.updateVehicle(dt)
+    speedClock.current += dt
+    if (speedClock.current >= 0.1) {
+      onSpeed(Math.abs(controller.currentVehicleSpeed()) * 3.6)
+      speedClock.current = 0
+    }
+  })
+
+  useFrame(() => {
+    const car = body.current
+    if (!car || !visual.current) return
     if (resetToken !== lastReset.current) {
       lastReset.current = resetToken
       car.setTranslation({ x: 0, y: 0.8, z: 0 }, true)
       car.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true)
       car.setLinvel({ x: 0, y: 0, z: 0 }, true)
       car.setAngvel({ x: 0, y: 0, z: 0 }, true)
+      throttle.current = 0
+      brake.current = 0
+      steering.current = 0
+      drift.current = 0
     }
     if (paused) return
-    const safeDt = Math.min(dt, 1 / 30)
-    const controls = input.current
-    const velocity = car.linvel()
-    const rotation = car.rotation()
-    const yaw = 2 * Math.atan2(rotation.y, rotation.w)
-    const forwardSpeed = -Math.sin(yaw) * velocity.x - Math.cos(yaw) * velocity.z
-    const throttle = Number(controls.forward) - Number(controls.reverse)
-    const engine = controls.boost ? 34000 : 18000
-    const grip = controls.handbrake ? 0.998 : 0.996
-    const lateral = velocity.x * Math.cos(yaw) - velocity.z * Math.sin(yaw)
-    const lateralGrip = controls.handbrake ? 0.055 : 0.19
-    car.setLinvel({
-      x: velocity.x * grip - lateral * lateralGrip * Math.cos(yaw),
-      y: velocity.y,
-      z: velocity.z * grip + lateral * lateralGrip * Math.sin(yaw),
-    }, true)
-    car.applyImpulse({ x: -Math.sin(yaw) * throttle * engine * safeDt, y: 0, z: -Math.cos(yaw) * throttle * engine * safeDt }, true)
-    const steerInput = Number(controls.left) - Number(controls.right)
-    steering.current += (steerInput - steering.current) * Math.min(1, safeDt * 7)
-    const speedFactor = Math.min(1, Math.abs(forwardSpeed) / 5)
-    const steerRate = steering.current * speedFactor * (controls.handbrake ? 1.2 : 0.76) * Math.sign(forwardSpeed || 1)
-    car.setAngvel({ x: 0, y: steerRate, z: 0 }, true)
-    if (visual.current) visual.current.rotation.z = Math.min(0.16, Math.abs(steering.current * forwardSpeed) * 0.009) * Math.sign(steering.current * forwardSpeed)
-    speedRef.current = forwardSpeed
-    speedClock.current += safeDt
-    if (speedClock.current > 0.1) { onSpeed(Math.abs(forwardSpeed) * 3.6); speedClock.current = 0 }
+    const tiltTarget = -steering.current * Math.min(0.065, Math.abs(car.linvel().z + car.linvel().x) * 0.0014)
+    visual.current.rotation.z += (tiltTarget - visual.current.rotation.z) * 0.12
   })
-  return <RigidBody ref={body} colliders={false} position={[0, 0.8, 0]} mass={1250} linearDamping={0.2} angularDamping={3.6} friction={0.8} restitution={0.05} enabledRotations={[false, true, false]}>
-    <CuboidCollider args={[0.95, 0.43, 2.12]} />
-    <group ref={visual}><CarModel speedRef={speedRef} steering={steering} /></group>
+
+  return <RigidBody ref={body} colliders={false} position={[0, 0.8, 0]} mass={tune.mass} linearDamping={tune.body.linearDamping} angularDamping={tune.body.angularDamping} friction={0.1} restitution={0.02} ccd>
+    <CuboidCollider args={[0.91, 0.34, 2.08]} position={[0, 0.02, 0]} friction={0.15} restitution={0.02} />
+    <group ref={visual}><CarModel controller={vehicle} steering={steering} braking={braking} drift={drift} /></group>
   </RigidBody>
 }

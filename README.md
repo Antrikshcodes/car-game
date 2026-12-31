@@ -44,4 +44,6 @@ The static production site is generated in `dist/`. Import this GitHub repositor
 - `src/game/controls` — continuous keyboard input state
 - `src/scenes` — Three.js canvas and Rapier world setup
 
-The driving controller uses a dynamic Rapier rigid body with a simple chassis collider and arcade vehicle forces. The current prototype does not yet have raycast wheels, suspension travel, or a separate wheel-by-wheel tire simulation.
+The car uses Rapier's raycast vehicle controller with four independently tuned wheels. Suspension travel, progressive throttle and braking, speed-sensitive steering, rear-wheel drive, and a fading handbrake drift response are simulated at a fixed 60 Hz physics step. The visual wheels follow the suspension and wheel rotation, while brake lights and rear tire smoke respond to driving input.
+
+Vehicle tuning lives in `src/game/config/vehicleConfig.ts`, including wheelbase, suspension, grip, steering, engine force, and speed limits.

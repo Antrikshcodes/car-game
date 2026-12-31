@@ -18,7 +18,7 @@ function World({ input, paused, wide, resetToken, onSpeed }: Props) {
     <ambientLight intensity={0.68} />
     <directionalLight position={[-35, 55, 18]} intensity={2.15} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-90} shadow-camera-right={90} shadow-camera-top={90} shadow-camera-bottom={-90} shadow-bias={-0.00018} />
     <Sky sunPosition={[-35, 35, -65]} turbidity={7} rayleigh={1.1} mieCoefficient={0.004} />
-    <Physics gravity={[0, -9.81, 0]} timeStep="vary" interpolate colliders={false}>
+    <Physics gravity={[0, -9.81, 0]} timeStep={1 / 60} interpolate colliders={false} numSolverIterations={8} numAdditionalFrictionIterations={2} paused={paused}>
       <City />
       <SportsCar input={input} paused={paused} resetToken={resetToken} onSpeed={onSpeed} bodyRef={body} />
       <ChaseCamera target={body} wide={wide} />
