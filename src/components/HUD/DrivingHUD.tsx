@@ -1,15 +1,23 @@
-type Props = { speed: number; wide: boolean; hidden: boolean; paused: boolean; onPause: () => void; onResume: () => void; onReset: () => void; onToggleGuide: () => void }
+import { cameraConfig, type CameraMode } from '../Camera/cameraConfig'
+
+type Props = { speed: number; cameraMode: CameraMode; cameraNotice: string; hidden: boolean; paused: boolean; onCameraCycle: () => void; onRecenter: () => void; onPause: () => void; onResume: () => void; onReset: () => void; onToggleGuide: () => void }
 
 function Key({ children }: { children: string }) { return <kbd>{children}</kbd> }
 
-export default function DrivingHUD({ speed, wide, hidden, paused, onPause, onResume, onReset, onToggleGuide }: Props) {
+export default function DrivingHUD({ speed, cameraMode, cameraNotice, hidden, paused, onCameraCycle, onRecenter, onPause, onResume, onReset, onToggleGuide }: Props) {
   return <div className="interface">
     <header className="topbar">
       <div className="brand"><span className="brand-mark">OR</span><span>OPEN ROAD<small>CITY DRIVER</small></span></div>
       <div className="location"><span className="live-dot" /> FREE ROAM <i> / </i> DOWNTOWN DISTRICT</div>
       <button className="icon-button" onClick={onPause} aria-label={paused ? 'Resume game' : 'Pause game'}>{paused ? '▶' : 'Ⅱ'}</button>
     </header>
-    <div className="camera-pill"><span className="camera-icon">◉</span> CHASE <b>{wide ? 'WIDE' : 'CLOSE'}</b><span className="change-hint">C</span></div>
+    <div className="camera-pill">
+      <button className="camera-mode-button" onClick={onCameraCycle} aria-label={`Camera mode ${cameraConfig[cameraMode].label}; switch camera` }>
+        <span className="camera-icon">◉</span> CAMERA <b>{cameraConfig[cameraMode].label}</b><span className="change-hint">C</span>
+      </button>
+      {cameraMode !== 'cockpit' && <button className="camera-recenter" onClick={onRecenter} aria-label="Recenter camera">CENTER</button>}
+    </div>
+    {cameraNotice && <div className="camera-toast" role="status">CAMERA · {cameraNotice}</div>}
     {!hidden && <aside className="controls-card">
       <div className="card-heading">DRIVING <span>CONTROLS</span><button onClick={onToggleGuide} aria-label="Hide controls">×</button></div>
       <div className="control-row"><span>STEER</span><div><Key>A</Key><Key>D</Key></div></div>

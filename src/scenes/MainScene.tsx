@@ -6,12 +6,14 @@ import type { RapierRigidBody } from '@react-three/rapier'
 import City from '../components/Environment/City'
 import SportsCar from '../components/Car/SportsCar'
 import ChaseCamera from '../components/Camera/ChaseCamera'
+import type { CameraMode } from '../components/Camera/cameraConfig'
 import type { DriveInput } from '../game/controls/useDriveInput'
 
-type Props = { input: React.MutableRefObject<DriveInput>; paused: boolean; wide: boolean; resetToken: number; onSpeed: (speed: number) => void }
+type Props = { input: React.MutableRefObject<DriveInput>; paused: boolean; cameraMode: CameraMode; recenterToken: number; resetToken: number; onSpeed: (speed: number) => void }
 
-function World({ input, paused, wide, resetToken, onSpeed }: Props) {
+function World({ input, paused, cameraMode, recenterToken, resetToken, onSpeed }: Props) {
   const body = useRef<RapierRigidBody>(null)
+  const steering = useRef(0)
   return <>
     <color attach="background" args={['#a9c2ce']} />
     <fog attach="fog" args={['#a9c2ce', 82, 170]} />
@@ -20,8 +22,8 @@ function World({ input, paused, wide, resetToken, onSpeed }: Props) {
     <Sky sunPosition={[-35, 35, -65]} turbidity={7} rayleigh={1.1} mieCoefficient={0.004} />
     <Physics gravity={[0, -9.81, 0]} timeStep={1 / 60} interpolate colliders={false} numSolverIterations={8} numAdditionalFrictionIterations={2} paused={paused}>
       <City />
-      <SportsCar input={input} paused={paused} resetToken={resetToken} onSpeed={onSpeed} bodyRef={body} />
-      <ChaseCamera target={body} wide={wide} />
+      <SportsCar input={input} paused={paused} resetToken={resetToken} onSpeed={onSpeed} bodyRef={body} steeringRef={steering} />
+      <ChaseCamera target={body} mode={cameraMode} recenterToken={recenterToken} steering={steering} />
     </Physics>
     <ContactShadows position={[0, 0.04, 0]} opacity={0.28} scale={18} blur={2.2} far={8} resolution={256} />
   </>

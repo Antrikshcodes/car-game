@@ -6,7 +6,7 @@ import type { DynamicRayCastVehicleController } from '@dimforge/rapier3d-compat'
 import type { DriveInput } from '../../game/controls/useDriveInput'
 import { vehicleConfig as tune } from '../../game/config/vehicleConfig'
 
-type Props = { input: React.MutableRefObject<DriveInput>; paused: boolean; resetToken: number; onSpeed: (speed: number) => void; bodyRef: React.RefObject<RapierRigidBody> }
+type Props = { input: React.MutableRefObject<DriveInput>; paused: boolean; resetToken: number; onSpeed: (speed: number) => void; bodyRef: React.RefObject<RapierRigidBody>; steeringRef: React.MutableRefObject<number> }
 type ControllerRef = React.MutableRefObject<DynamicRayCastVehicleController | null>
 const paint = '#b93832'
 
@@ -66,6 +66,20 @@ function DriftSmoke({ side, intensity }: { side: number; intensity: React.Mutabl
   </mesh>
 }
 
+function SteeringWheel({ steering }: { steering: React.MutableRefObject<number> }) {
+  const wheel = useRef<Group>(null)
+  useFrame(() => {
+    if (wheel.current) wheel.current.rotation.z = steering.current * 0.82
+  })
+  return <group ref={wheel} position={[-0.48, 0.53, -0.64]}>
+    <mesh><torusGeometry args={[0.28, 0.035, 8, 24]} /><meshStandardMaterial color="#171b1b" metalness={0.24} roughness={0.56} /></mesh>
+    <mesh><cylinderGeometry args={[0.065, 0.065, 0.09, 12]} /><meshStandardMaterial color="#b4a16e" metalness={0.5} roughness={0.44} /></mesh>
+    {[0, 2.094, 4.188].map(angle => <mesh key={angle} rotation={[0, 0, angle]} position={[Math.cos(angle) * 0.125, Math.sin(angle) * 0.125, 0]}>
+      <boxGeometry args={[0.2, 0.035, 0.045]} /><meshStandardMaterial color="#252a29" metalness={0.2} roughness={0.58} />
+    </mesh>)}
+  </group>
+}
+
 function CarModel({ controller, steering, braking, drift }: { controller: ControllerRef; steering: React.MutableRefObject<number>; braking: React.MutableRefObject<boolean>; drift: React.MutableRefObject<number> }) {
   const glass = '#172a30'
   return <group>
@@ -75,6 +89,18 @@ function CarModel({ controller, steering, braking, drift }: { controller: Contro
     <mesh position={[0, 0.59, 0.78]} rotation={[0.2, 0, 0]}><boxGeometry args={[1.42, 0.48, 0.045]} /><meshStandardMaterial color={glass} metalness={0.3} roughness={0.2} transparent opacity={0.7} /></mesh>
     <mesh position={[0, 0.3, 1.35]}><boxGeometry args={[1.88, 0.18, 0.22]} /><meshStandardMaterial color="#8b2525" metalness={0.4} /></mesh>
     <mesh position={[0, 0.02, -2.1]}><boxGeometry args={[1.5, 0.18, 0.16]} /><meshStandardMaterial color="#e4ddc2" emissive="#e4ddc2" emissiveIntensity={0.65} /></mesh>
+    <group>
+      <mesh position={[0, 0.34, -0.86]} castShadow><boxGeometry args={[1.62, 0.22, 0.52]} /><meshStandardMaterial color="#252b2a" roughness={0.72} /></mesh>
+      <mesh position={[0, 0.46, -0.96]}><boxGeometry args={[0.58, 0.08, 0.16]} /><meshStandardMaterial color="#121918" roughness={0.35} /></mesh>
+      <mesh position={[0, 0.89, -1.18]}><boxGeometry args={[1.48, 0.64, 0.045]} /><meshStandardMaterial color="#789096" transparent opacity={0.19} metalness={0.12} roughness={0.2} /></mesh>
+      {[-1, 1].map(side => <group key={`pillar-${side}`}>
+        <mesh position={[side * 0.76, 0.75, -1.13]} rotation={[0, 0, side * -0.22]} castShadow><boxGeometry args={[0.105, 0.82, 0.14]} /><meshStandardMaterial color={paint} metalness={0.4} roughness={0.42} /></mesh>
+        <mesh position={[side * 0.82, 0.67, -0.16]}><boxGeometry args={[0.045, 0.48, 1.18]} /><meshStandardMaterial color="#62777c" transparent opacity={0.13} roughness={0.22} /></mesh>
+      </group>)}
+      <SteeringWheel steering={steering} />
+      <mesh position={[-0.48, 0.48, -0.79]}><boxGeometry args={[0.34, 0.12, 0.12]} /><meshStandardMaterial color="#344341" roughness={0.54} /></mesh>
+      {[-0.56, -0.39, -0.22].map(x => <mesh key={x} position={[x, 0.53, -0.72]}><cylinderGeometry args={[0.055, 0.055, 0.018, 12]} /><meshStandardMaterial color="#d7c78f" emissive="#b09c63" emissiveIntensity={0.16} /></mesh>)}
+    </group>
     {[-0.66, 0.66].map(x => <BrakeLight key={x} x={x} braking={braking} />)}
     {[-1, 1].map((side, sideIndex) => <group key={side}>
       <mesh position={[side * 1.04, 0.32, -0.72]}><boxGeometry args={[0.32, 0.16, 0.3]} /><meshStandardMaterial color={paint} metalness={0.5} /></mesh>
@@ -88,12 +114,12 @@ function CarModel({ controller, steering, braking, drift }: { controller: Contro
   </group>
 }
 
-export default function SportsCar({ input, paused, resetToken, onSpeed, bodyRef }: Props) {
+export default function SportsCar({ input, paused, resetToken, onSpeed, bodyRef, steeringRef }: Props) {
   const { world } = useRapier()
   const body = bodyRef
   const visual = useRef<Group>(null)
   const vehicle = useRef<DynamicRayCastVehicleController | null>(null)
-  const steering = useRef(0)
+  const steering = steeringRef
   const throttle = useRef(0)
   const brake = useRef(0)
   const braking = useRef(false)
