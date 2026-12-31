@@ -33,7 +33,7 @@ npm run build
 npm run preview
 ```
 
-The static production site is generated in `dist/`. Vercel detects Vite automatically: import this GitHub repository, keep the build command as `npm run build`, and use `dist` as the output directory. No environment variables or backend are required.
+The static production site is generated in `dist/`. Import this GitHub repository in Vercel and use the Vite defaults (`npm run build`, output directory `dist`). The game only uses the root route, so no custom rewrite is needed. No environment variables or backend are required.
 
 ## Project layout
 
