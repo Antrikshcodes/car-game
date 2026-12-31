@@ -1,10 +1,11 @@
 import { cameraConfig, type CameraMode } from '../Camera/cameraConfig'
+import type { GraphicsLevel } from '../../game/config/graphicsConfig'
 
-type Props = { speed: number; cameraMode: CameraMode; cameraNotice: string; hidden: boolean; paused: boolean; onCameraCycle: () => void; onRecenter: () => void; onPause: () => void; onResume: () => void; onReset: () => void; onToggleGuide: () => void }
+type Props = { speed: number; cameraMode: CameraMode; cameraNotice: string; quality: GraphicsLevel; rainy: boolean; hidden: boolean; paused: boolean; onCameraCycle: () => void; onQualityCycle: () => void; onToggleRain: () => void; onRecenter: () => void; onPause: () => void; onResume: () => void; onReset: () => void; onToggleGuide: () => void }
 
 function Key({ children }: { children: string }) { return <kbd>{children}</kbd> }
 
-export default function DrivingHUD({ speed, cameraMode, cameraNotice, hidden, paused, onCameraCycle, onRecenter, onPause, onResume, onReset, onToggleGuide }: Props) {
+export default function DrivingHUD({ speed, cameraMode, cameraNotice, quality, rainy, hidden, paused, onCameraCycle, onQualityCycle, onToggleRain, onRecenter, onPause, onResume, onReset, onToggleGuide }: Props) {
   return <div className="interface">
     <header className="topbar">
       <div className="brand"><span className="brand-mark">OR</span><span>OPEN ROAD<small>CITY DRIVER</small></span></div>
@@ -18,6 +19,10 @@ export default function DrivingHUD({ speed, cameraMode, cameraNotice, hidden, pa
       {cameraMode !== 'cockpit' && <button className="camera-recenter" onClick={onRecenter} aria-label="Recenter camera">CENTER</button>}
     </div>
     {cameraNotice && <div className="camera-toast" role="status">CAMERA · {cameraNotice}</div>}
+    <div className="settings-pill" aria-label="Graphics and weather settings">
+      <button onClick={onQualityCycle} aria-label={`Graphics quality ${quality}; cycle quality`}>GRAPHICS <b>{quality.toUpperCase()}</b><kbd>G</kbd></button>
+      <button onClick={onToggleRain} aria-label={rainy ? 'Turn rain off' : 'Turn rain on'}>WEATHER <b className={rainy ? 'weather-active' : ''}>{rainy ? 'RAIN' : 'CLEAR'}</b><kbd>T</kbd></button>
+    </div>
     {!hidden && <aside className="controls-card">
       <div className="card-heading">DRIVING <span>CONTROLS</span><button onClick={onToggleGuide} aria-label="Hide controls">×</button></div>
       <div className="control-row"><span>STEER</span><div><Key>A</Key><Key>D</Key></div></div>
@@ -25,7 +30,8 @@ export default function DrivingHUD({ speed, cameraMode, cameraNotice, hidden, pa
       <div className="control-row"><span>BRAKE / REVERSE</span><Key>S</Key></div>
       <div className="control-row"><span>HANDBRAKE</span><Key>SPACE</Key></div>
       <div className="control-row"><span>BOOST</span><Key>SHIFT</Key></div>
-      <div className="control-row muted"><span>CAMERA / RESET / PAUSE</span><div><Key>C</Key><Key>R</Key><Key>ESC</Key></div></div>
+      <div className="control-row muted"><span>CAMERA / QUALITY / WEATHER</span><div><Key>C</Key><Key>G</Key><Key>T</Key></div></div>
+      <div className="control-row muted"><span>RESET / PAUSE</span><div><Key>R</Key><Key>ESC</Key></div></div>
       <div className="card-footer"><span className="signal-bars"><i /><i /><i /></span> SYSTEMS NOMINAL <button onClick={onToggleGuide}>HIDE <span>H</span></button></div>
     </aside>}
     {hidden && <button className="show-controls" onClick={onToggleGuide}>CONTROLS <Key>H</Key></button>}

@@ -1,32 +1,38 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
-import { InstancedMesh, Object3D } from 'three'
+import { Color, InstancedMesh, Object3D } from 'three'
 import { cityConfig as city } from './cityConfig'
 
-function InstanceSet({ positions, children, color, castShadow = false }: { positions: [number, number, number][]; children: React.ReactNode; color: string; castShadow?: boolean }) {
+function InstanceSet({ positions, children, color, castShadow = false, palette, scale = 1 }: { positions: [number, number, number][]; children: React.ReactNode; color: string; castShadow?: boolean; palette?: string[]; scale?: number }) {
   const mesh = useRef<InstancedMesh>(null)
   const matrices = useMemo(() => {
     const dummy = new Object3D()
-    return positions.map(([x, y, z]) => {
+    return positions.map(([x, y, z], index) => {
       dummy.position.set(x, y, z)
+      const size = scale * (0.8 + ((index * 17) % 41) / 100)
+      dummy.scale.set(size, size, size)
+      dummy.rotation.y = ((index * 37) % 100) / 100 * Math.PI * 2
       dummy.updateMatrix()
       return dummy.matrix.clone()
     })
-  }, [positions])
+  }, [positions, scale])
   useLayoutEffect(() => {
     if (!mesh.current) return
     matrices.forEach((matrix, index) => mesh.current!.setMatrixAt(index, matrix))
+    if (palette) positions.forEach((_, index) => mesh.current!.setColorAt(index, new Color(palette[(index * 13) % palette.length])))
     mesh.current.instanceMatrix.needsUpdate = true
+    if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true
     mesh.current.computeBoundingSphere()
-  }, [matrices])
+  }, [matrices, palette, positions])
   return <instancedMesh ref={mesh} args={[undefined, undefined, positions.length]} castShadow={castShadow} receiveShadow>
     {children}
-    <meshStandardMaterial color={color} roughness={0.9} />
+    <meshStandardMaterial color={palette ? 'white' : color} roughness={0.9} />
   </instancedMesh>
 }
 
 function buildPropPositions() {
   const trees: [number, number, number][] = []
   const lights: [number, number, number][] = []
+  const shrubs: [number, number, number][] = []
   for (const x of city.streetsX) for (let z = -138; z <= 138; z += 24) {
     if (city.streetsZ.some(crossing => Math.abs(z - crossing) < 13)) continue
     for (const side of [-1, 1]) {
@@ -43,7 +49,10 @@ function buildPropPositions() {
       if (x % 48 === 0) lights.push([x + 6, 3.1, z + side * (width / 2 + 2.4)])
     }
   }
-  return { trees, lights }
+  for (const x of city.blockCenters) for (const z of [-96, -36, 24, 84]) {
+    shrubs.push([x - 9, 0.72, z - 9], [x + 9, 0.72, z + 9])
+  }
+  return { trees, lights, shrubs }
 }
 
 function Sign({ x, z, rotation = 0, label }: { x: number; z: number; rotation?: number; label: string }) {
@@ -55,13 +64,19 @@ function Sign({ x, z, rotation = 0, label }: { x: number; z: number; rotation?: 
   </group>
 }
 
-export default function StreetProps() {
+export default function StreetProps({ density = 1 }: { density?: number }) {
   const props = useMemo(buildPropPositions, [])
+  const trees = useMemo(() => props.trees.filter((_, index) => index % Math.max(1, Math.round(1 / density)) === 0), [density, props])
+  const lights = props.lights
+  const shrubs = useMemo(() => props.shrubs.filter((_, index) => index % Math.max(1, Math.round(1 / density)) === 0), [density, props])
+  const canopyPalette = useMemo(() => ['#405e47', '#4d6e50', '#5d7853', '#49684d', '#6b8059'], [])
+  const shrubPalette = useMemo(() => ['#526c4d', '#607a52', '#76875b', '#435d48'], [])
   return <group>
-    <InstanceSet positions={props.trees} color="#665548" castShadow><cylinderGeometry args={[0.16, 0.24, 4.2, 7]} /></InstanceSet>
-    <InstanceSet positions={props.trees.map(([x, , z]) => [x, 4.1, z] as [number, number, number])} color="#547159" castShadow><icosahedronGeometry args={[1.65, 1]} /></InstanceSet>
-    <InstanceSet positions={props.lights} color="#454b49" castShadow><cylinderGeometry args={[0.075, 0.11, 6.2, 7]} /></InstanceSet>
-    <InstanceSet positions={props.lights.map(([x, y, z]) => [x + 0.42, y + 2.4, z] as [number, number, number])} color="#d4cba8"><boxGeometry args={[0.8, 0.14, 0.18]} /></InstanceSet>
+    <InstanceSet positions={trees} color="#665548" castShadow><cylinderGeometry args={[0.16, 0.24, 4.2, 7]} /></InstanceSet>
+    <InstanceSet positions={trees.map(([x, , z]) => [x, 4.1, z] as [number, number, number])} color="#547159" castShadow palette={canopyPalette} scale={1.05}><icosahedronGeometry args={[1.55, 1]} /></InstanceSet>
+    <InstanceSet positions={shrubs} color="#61734e" palette={shrubPalette} scale={1.1}><dodecahedronGeometry args={[0.85, 0]} /></InstanceSet>
+    <InstanceSet positions={lights} color="#454b49" castShadow><cylinderGeometry args={[0.075, 0.11, 6.2, 7]} /></InstanceSet>
+    <InstanceSet positions={lights.map(([x, y, z]) => [x + 0.42, y + 2.4, z] as [number, number, number])} color="#d4cba8"><boxGeometry args={[0.8, 0.14, 0.18]} /></InstanceSet>
     <Sign x={-138} z={-119} label="P" />
     <Sign x={78} z={-119} rotation={Math.PI / 2} label="P" />
     {[-126, -66, -6, 54, 114].map(z => <group key={`barrier-${z}`} position={[0, 0, z]}>

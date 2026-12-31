@@ -41,6 +41,14 @@ function Wheel({ index, x, z, front, controller, steering }: { index: number; x:
       <cylinderGeometry args={[0.19, 0.19, 0.207, 16]} />
       <meshStandardMaterial color="#a9afb0" metalness={0.85} roughness={0.25} />
     </mesh>
+    <mesh rotation={[0, Math.PI / 2, 0]}>
+      <torusGeometry args={[0.145, 0.012, 6, 16]} />
+      <meshStandardMaterial color="#d6d8d5" metalness={0.82} roughness={0.28} />
+    </mesh>
+    {[0, 1, 2, 3, 4].map(spoke => <mesh key={spoke} position={[0, 0, 0]} rotation={[spoke * Math.PI / 5, 0, 0]}>
+      <boxGeometry args={[0.018, 0.29, 0.035]} />
+      <meshStandardMaterial color="#bac0be" metalness={0.8} roughness={0.3} />
+    </mesh>)}
   </group>
 }
 
@@ -83,12 +91,13 @@ function SteeringWheel({ steering }: { steering: React.MutableRefObject<number> 
 function CarModel({ controller, steering, braking, drift }: { controller: ControllerRef; steering: React.MutableRefObject<number>; braking: React.MutableRefObject<boolean>; drift: React.MutableRefObject<number> }) {
   const glass = '#172a30'
   return <group>
-    <mesh position={[0, -0.03, 0]} castShadow receiveShadow><boxGeometry args={[1.9, 0.48, 4.25]} /><meshStandardMaterial color={paint} metalness={0.68} roughness={0.27} /></mesh>
-    <mesh position={[0, 0.29, -0.22]} castShadow><boxGeometry args={[1.72, 0.28, 1.65]} /><meshStandardMaterial color={paint} metalness={0.58} roughness={0.3} /></mesh>
-    <mesh position={[0, 0.55, -0.2]} castShadow><boxGeometry args={[1.5, 0.55, 1.48]} /><meshStandardMaterial color={glass} metalness={0.38} roughness={0.2} transparent opacity={0.83} /></mesh>
-    <mesh position={[0, 0.59, 0.78]} rotation={[0.2, 0, 0]}><boxGeometry args={[1.42, 0.48, 0.045]} /><meshStandardMaterial color={glass} metalness={0.3} roughness={0.2} transparent opacity={0.7} /></mesh>
+    <mesh position={[0, -0.03, 0]} castShadow receiveShadow><boxGeometry args={[1.9, 0.48, 4.25]} /><meshPhysicalMaterial color={paint} metalness={0.62} roughness={0.24} clearcoat={0.72} clearcoatRoughness={0.2} /></mesh>
+    <mesh position={[0, 0.29, -0.22]} castShadow><boxGeometry args={[1.72, 0.28, 1.65]} /><meshPhysicalMaterial color={paint} metalness={0.58} roughness={0.27} clearcoat={0.65} clearcoatRoughness={0.23} /></mesh>
+    <mesh position={[0, 0.55, -0.2]} castShadow><boxGeometry args={[1.5, 0.55, 1.48]} /><meshPhysicalMaterial color={glass} metalness={0.25} roughness={0.16} clearcoat={0.48} clearcoatRoughness={0.12} transparent opacity={0.82} /></mesh>
+    <mesh position={[0, 0.59, 0.78]} rotation={[0.2, 0, 0]}><boxGeometry args={[1.42, 0.48, 0.045]} /><meshPhysicalMaterial color={glass} metalness={0.2} roughness={0.16} clearcoat={0.5} transparent opacity={0.72} /></mesh>
     <mesh position={[0, 0.3, 1.35]}><boxGeometry args={[1.88, 0.18, 0.22]} /><meshStandardMaterial color="#8b2525" metalness={0.4} /></mesh>
-    <mesh position={[0, 0.02, -2.1]}><boxGeometry args={[1.5, 0.18, 0.16]} /><meshStandardMaterial color="#e4ddc2" emissive="#e4ddc2" emissiveIntensity={0.65} /></mesh>
+    <mesh position={[0, 0.02, -2.1]}><boxGeometry args={[1.5, 0.18, 0.16]} /><meshStandardMaterial color="#dce4dd" emissive="#e4ddc2" emissiveIntensity={0.42} roughness={0.24} /></mesh>
+    {[-0.62, 0.62].map(x => <mesh key={`headlamp-${x}`} position={[x, 0.03, -2.18]}><boxGeometry args={[0.42, 0.11, 0.045]} /><meshStandardMaterial color="#f6f0d9" emissive="#e6dfbd" emissiveIntensity={0.48} roughness={0.22} /></mesh>)}
     <group>
       <mesh position={[0, 0.34, -0.86]} castShadow><boxGeometry args={[1.62, 0.22, 0.52]} /><meshStandardMaterial color="#252b2a" roughness={0.72} /></mesh>
       <mesh position={[0, 0.46, -0.96]}><boxGeometry args={[0.58, 0.08, 0.16]} /><meshStandardMaterial color="#121918" roughness={0.35} /></mesh>

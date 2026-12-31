@@ -1,36 +1,47 @@
 import { useRef } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { ContactShadows, Sky } from '@react-three/drei'
+import { ContactShadows, Environment, Sky } from '@react-three/drei'
 import { Physics } from '@react-three/rapier'
 import type { RapierRigidBody } from '@react-three/rapier'
 import City from '../components/Environment/City'
 import SportsCar from '../components/Car/SportsCar'
 import ChaseCamera from '../components/Camera/ChaseCamera'
 import type { CameraMode } from '../components/Camera/cameraConfig'
+import Rain from '../components/Environment/Rain'
+import { ACESFilmicToneMapping, PCFSoftShadowMap, SRGBColorSpace } from 'three'
+import { graphicsConfig, type GraphicsLevel } from '../game/config/graphicsConfig'
 import type { DriveInput } from '../game/controls/useDriveInput'
 
-type Props = { input: React.MutableRefObject<DriveInput>; paused: boolean; cameraMode: CameraMode; recenterToken: number; resetToken: number; onSpeed: (speed: number) => void }
+type Props = { input: React.MutableRefObject<DriveInput>; paused: boolean; cameraMode: CameraMode; recenterToken: number; resetToken: number; onSpeed: (speed: number) => void; quality: GraphicsLevel; rainy: boolean }
 
-function World({ input, paused, cameraMode, recenterToken, resetToken, onSpeed }: Props) {
+function World({ input, paused, cameraMode, recenterToken, resetToken, onSpeed, quality, rainy }: Props) {
   const body = useRef<RapierRigidBody>(null)
   const steering = useRef(0)
+  const graphics = graphicsConfig[quality]
+  const skyColor = rainy ? '#778991' : '#a9c2ce'
   return <>
-    <color attach="background" args={['#a9c2ce']} />
-    <fog attach="fog" args={['#a9c2ce', 82, 170]} />
-    <ambientLight intensity={0.68} />
-    <directionalLight position={[-35, 55, 18]} intensity={2.15} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-90} shadow-camera-right={90} shadow-camera-top={90} shadow-camera-bottom={-90} shadow-bias={-0.00018} />
-    <Sky sunPosition={[-35, 35, -65]} turbidity={7} rayleigh={1.1} mieCoefficient={0.004} />
+    <color attach="background" args={[skyColor]} />
+    <fog attach="fog" args={[skyColor, rainy ? 62 : 88, rainy ? 142 : 185]} />
+    <hemisphereLight args={[rainy ? '#b5c9d1' : '#e2eff5', '#54564c', rainy ? 0.72 : 0.95]} />
+    <ambientLight intensity={rainy ? 0.38 : 0.5} />
+    <directionalLight position={[-35, 55, 18]} intensity={rainy ? 1.05 : 2.45} color={rainy ? '#d0dce0' : '#fff0d2'} castShadow={graphics.shadows} shadow-mapSize={[graphics.shadowMapSize, graphics.shadowMapSize]} shadow-camera-left={-90} shadow-camera-right={90} shadow-camera-top={90} shadow-camera-bottom={-90} shadow-bias={-0.00012} shadow-radius={4} />
+    <Sky sunPosition={[-35, 35, -65]} turbidity={rainy ? 13 : 7.2} rayleigh={rainy ? 0.85 : 1.12} mieCoefficient={rainy ? 0.012 : 0.004} mieDirectionalG={0.78} />
+    {quality === 'high' && <Environment key={String(rainy)} background={false} resolution={128} frames={1}>
+      <Sky sunPosition={[-35, 35, -65]} turbidity={rainy ? 13 : 7.2} rayleigh={rainy ? 0.85 : 1.12} mieCoefficient={rainy ? 0.012 : 0.004} mieDirectionalG={0.78} />
+    </Environment>}
     <Physics gravity={[0, -9.81, 0]} timeStep={1 / 60} interpolate colliders={false} numSolverIterations={8} numAdditionalFrictionIterations={2} paused={paused}>
-      <City />
+      <City wet={rainy} vegetation={graphics.vegetation} />
       <SportsCar input={input} paused={paused} resetToken={resetToken} onSpeed={onSpeed} bodyRef={body} steeringRef={steering} />
       <ChaseCamera target={body} mode={cameraMode} recenterToken={recenterToken} steering={steering} />
     </Physics>
-    <ContactShadows position={[0, 0.04, 0]} opacity={0.28} scale={18} blur={2.2} far={8} resolution={256} />
+    {graphics.shadows && quality === 'high' && <ContactShadows position={[0, 0.04, 0]} opacity={0.22} scale={18} blur={2.4} far={7} resolution={256} />}
+    <Rain target={body} enabled={rainy} count={graphics.rainCount} />
   </>
 }
 
 export default function MainScene(props: Props) {
-  return <Canvas shadows dpr={[1, 1.65]} camera={{ position: [0, 5, 10], fov: 62, near: 0.1, far: 220 }} gl={{ antialias: true, powerPreference: 'high-performance' }} style={{ position: 'absolute', inset: 0 }}>
+  const graphics = graphicsConfig[props.quality]
+  return <Canvas shadows={graphics.shadows} dpr={graphics.dpr} camera={{ position: [0, 5, 10], fov: 62, near: 0.1, far: 220 }} gl={{ antialias: props.quality !== 'low', powerPreference: 'high-performance', toneMapping: ACESFilmicToneMapping, toneMappingExposure: props.rainy ? 0.84 : 0.98 }} onCreated={({ gl }) => { gl.shadowMap.type = PCFSoftShadowMap; gl.outputColorSpace = SRGBColorSpace }} style={{ position: 'absolute', inset: 0 }}>
     <World {...props} />
   </Canvas>
 }
