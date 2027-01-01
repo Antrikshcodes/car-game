@@ -1,16 +1,45 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
-import { InstancedMesh, Object3D } from 'three'
+import { CanvasTexture, InstancedMesh, Object3D, RepeatWrapping, SRGBColorSpace } from 'three'
 import { cityConfig as city } from './cityConfig'
 
 const sidewalkMat = <meshStandardMaterial color={city.colors.sidewalk} roughness={0.92} />
 const curbMat = <meshStandardMaterial color={city.colors.curb} roughness={0.86} />
 
+function useAsphaltTexture(width: number, length: number) {
+  return useMemo(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 128
+    canvas.height = 128
+    const context = canvas.getContext('2d')!
+    context.fillStyle = '#c5c5c5'
+    context.fillRect(0, 0, 128, 128)
+    let seed = 173
+    for (let i = 0; i < 5200; i += 1) {
+      seed = (seed * 16807) % 2147483647
+      const x = seed % 128
+      seed = (seed * 16807) % 2147483647
+      const y = seed % 128
+      const value = 110 + seed % 130
+      context.fillStyle = `rgba(${value},${value},${value},${i % 13 === 0 ? 0.28 : 0.12})`
+      context.fillRect(x, y, i % 17 === 0 ? 2 : 1, 1)
+    }
+    const texture = new CanvasTexture(canvas)
+    texture.wrapS = RepeatWrapping
+    texture.wrapT = RepeatWrapping
+    texture.repeat.set(Math.max(1, width / 8), Math.max(1, length / 8))
+    texture.colorSpace = SRGBColorSpace
+    texture.anisotropy = 4
+    return texture
+  }, [length, width])
+}
+
 function RoadStrip({ vertical, position, length, width, center = false, wet }: { vertical: boolean; position: number; length: number; width: number; center?: boolean; wet: boolean }) {
   const w = vertical ? width : length
   const d = vertical ? length : width
   const p: [number, number, number] = vertical ? [position, 0.015, 0] : [0, 0.015, position]
+  const asphalt = useAsphaltTexture(w, d)
   return <group>
-    <mesh position={p} receiveShadow><boxGeometry args={[w, 0.03, d]} /><meshStandardMaterial color={wet ? '#303c3e' : city.colors.asphalt} roughness={wet ? 0.43 : 0.92} metalness={wet ? 0.14 : 0.015} /></mesh>
+    <mesh position={p} receiveShadow><boxGeometry args={[w, 0.03, d]} /><meshStandardMaterial map={asphalt} color={wet ? '#829194' : city.colors.asphalt} roughness={wet ? 0.38 : 0.94} metalness={wet ? 0.2 : 0.01} /></mesh>
     {center && <>
       <mesh position={vertical ? [position, 0.035, 0] : [0, 0.035, position]}>
         <boxGeometry args={vertical ? [0.2, 0.012, length] : [length, 0.012, 0.2]} /><meshStandardMaterial color="#d9a957" roughness={0.85} />

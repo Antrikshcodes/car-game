@@ -54,7 +54,18 @@ function Building({ x, z, seed, residential = false }: { x: number; z: number; s
     <mesh position={[0, height / 2 + 0.1, 0]} castShadow><boxGeometry args={[width + 0.5, 0.2, depth + 0.5]} /><meshStandardMaterial color={seed % 2 ? '#565b5a' : '#686a63'} roughness={0.88} /></mesh>
     <WindowGrid width={width} depth={depth} floors={floors} columns={columns} residential={residential} seed={seed} windowColor={windowColor} />
     <mesh position={[0, 1.55 - height / 2, depth / 2 + 0.07]}><boxGeometry args={[2.3, 2.9, 0.1]} /><meshStandardMaterial color="#273a3e" metalness={0.35} roughness={0.26} /></mesh>
-    {!residential && <mesh position={[0, Math.min(height / 2 - 1, 5.2), depth / 2 + 0.09]}><boxGeometry args={[width * 0.44, 0.52, 0.12]} /><meshStandardMaterial color={seed % 2 ? '#e2c78e' : '#d3d8d4'} emissive="#4b493a" emissiveIntensity={0.12} roughness={0.5} /></mesh>}
+    {!residential && <>
+      <mesh position={[0, Math.min(height / 2 - 1, 5.2), depth / 2 + 0.09]}><boxGeometry args={[width * 0.44, 0.52, 0.12]} /><meshStandardMaterial color={seed % 2 ? '#e2c78e' : '#d3d8d4'} emissive="#4b493a" emissiveIntensity={0.12} roughness={0.5} /></mesh>
+      <mesh position={[0, 3.05 - height / 2, depth / 2 + 0.3]} castShadow><boxGeometry args={[3.4, 0.18, 0.72]} /><meshStandardMaterial color="#555b57" metalness={0.18} roughness={0.6} /></mesh>
+      {[-1.48, 1.48].map(side => <mesh key={`entry-light-${side}`} position={[side, 1.9 - height / 2, depth / 2 + 0.13]}>
+        <boxGeometry args={[0.12, 0.34, 0.08]} />
+        <meshStandardMaterial color="#f0cf85" emissive="#efb95d" emissiveIntensity={0.42} roughness={0.4} />
+      </mesh>)}
+      {seed % 3 === 0 && <mesh position={[(seed % 5 - 2) * 1.8, height / 2 + 0.52, (seed % 4 - 1.5) * 1.6]} castShadow>
+        <boxGeometry args={[2.6, 0.82, 1.9]} />
+        <meshStandardMaterial color="#747a75" metalness={0.28} roughness={0.76} />
+      </mesh>}
+    </>}
   </RigidBody>
 }
 
