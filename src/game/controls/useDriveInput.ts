@@ -7,7 +7,9 @@ export function useDriveInput(active = true) {
   useEffect(() => {
     const update = (event: KeyboardEvent, value: boolean) => {
       const key = event.key.toLowerCase()
-      if (['w', 'a', 's', 'd', ' '].includes(key) || event.key === 'Shift') event.preventDefault()
+      const target = event.target
+      if (target instanceof HTMLElement && target.closest('input, button, select, textarea, [contenteditable="true"]')) return
+      if (active && (['w', 'a', 's', 'd', ' '].includes(key) || event.key === 'Shift')) event.preventDefault()
       if (!active) { input.current = { forward: false, reverse: false, left: false, right: false, handbrake: false, boost: false }; return }
       if (key === 'w' || event.key === 'ArrowUp') input.current.forward = value
       if (key === 's' || event.key === 'ArrowDown') input.current.reverse = value

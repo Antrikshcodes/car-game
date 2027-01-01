@@ -8,10 +8,11 @@ type VolumeKey = 'master' | 'engine' | 'effects' | 'environment'
 type Props = {
   telemetry: VehicleTelemetry; cameraMode: CameraMode; cameraNotice: string; quality: GraphicsLevel; rainy: boolean
   audioEnabled: boolean; audioPrefs: AudioPreferences; hidden: boolean; paused: boolean; started: boolean
+  sceneRequested: boolean; sceneReady: boolean; sceneError: boolean
   settingsOpen: boolean; fullscreen: boolean
   onCameraCycle: () => void; onQualityCycle: () => void; onSelectQuality: (quality: GraphicsLevel) => void
   onToggleRain: () => void; onRecenter: () => void; onPause: () => void; onResume: () => void
-  onReset: () => void; onStart: () => void; onToggleSettings: () => void; onToggleMute: () => void
+  onReset: () => void; onStart: () => void; onRetryLoad: () => void; onToggleSettings: () => void; onToggleMute: () => void
   onEnableAudio: () => void; onSetVolume: (key: VolumeKey, value: number) => void
   onToggleGuide: () => void; onToggleFullscreen: () => void
 }
@@ -41,7 +42,7 @@ function SettingsPanel({ quality, audioEnabled, audioPrefs, onSelectQuality, onT
 }
 
 export default function DrivingHUD(props: Props) {
-  const { telemetry, cameraMode, cameraNotice, quality, rainy, audioEnabled, audioPrefs, hidden, paused, started, settingsOpen, fullscreen } = props
+  const { telemetry, cameraMode, cameraNotice, quality, rainy, audioEnabled, audioPrefs, hidden, paused, started, sceneRequested, sceneReady, sceneError, settingsOpen, fullscreen } = props
   return <div className="interface">
     <header className="topbar">
       <div className="brand"><span className="brand-mark">OR</span><span>OPEN ROAD<small>CITY DRIVER</small></span></div>
@@ -96,8 +97,10 @@ export default function DrivingHUD(props: Props) {
     {!started && <div className="start-shade"><section className="start-card">
       <div className="eyebrow">COASTAL DISTRICT <span>●</span></div><h1>OPEN<br /><em>ROAD</em></h1><p>Take the long way through the city.</p>
       <div className="start-controls"><span><Key>W</Key><Key>A</Key><Key>S</Key><Key>D</Key> DRIVE</span><span><Key>SPACE</Key> HANDBRAKE</span><span><Key>C</Key> CAMERA</span></div>
-      <button className="primary-button" onClick={props.onStart}>START DRIVING <span>↗</span></button>
-      <div className="start-note">AUDIO ENABLES WITH YOUR FIRST DRIVE</div>
+      {!sceneRequested && <button className="primary-button" onClick={props.onStart}>START DRIVING <span>↗</span></button>}
+      {sceneRequested && !sceneReady && !sceneError && <button className="primary-button" disabled>PREPARING DRIVE <span className="loading-dots">···</span></button>}
+      {sceneError && <><div className="load-error">The driving world did not finish loading.</div><button className="primary-button" onClick={props.onRetryLoad}>RELOAD GAME <span>↻</span></button></>}
+      <div className="start-note">{sceneRequested && !sceneReady && !sceneError ? 'INITIALIZING RENDERER AND PHYSICS' : 'AUDIO ENABLES WITH YOUR FIRST DRIVE'}</div>
       <button className="start-fullscreen" onClick={props.onToggleFullscreen}>{fullscreen ? 'EXIT FULL SCREEN' : 'ENTER FULL SCREEN'}</button>
     </section></div>}
 

@@ -7,7 +7,7 @@ import type { DriveInput } from '../../game/controls/useDriveInput'
 import type { VehicleTelemetry } from '../../game/telemetry'
 import { vehicleConfig as tune } from '../../game/config/vehicleConfig'
 
-type Props = { input: React.MutableRefObject<DriveInput>; paused: boolean; resetToken: number; onTelemetry: (telemetry: VehicleTelemetry) => void; bodyRef: React.RefObject<RapierRigidBody>; steeringRef: React.MutableRefObject<number> }
+type Props = { input: React.MutableRefObject<DriveInput>; paused: boolean; resetToken: number; onTelemetry: (telemetry: VehicleTelemetry) => void; onReady: () => void; bodyRef: React.RefObject<RapierRigidBody>; steeringRef: React.MutableRefObject<number> }
 type ControllerRef = React.MutableRefObject<DynamicRayCastVehicleController | null>
 const paint = '#b93832'
 
@@ -124,7 +124,7 @@ function CarModel({ controller, steering, braking, drift }: { controller: Contro
   </group>
 }
 
-export default function SportsCar({ input, paused, resetToken, onTelemetry, bodyRef, steeringRef }: Props) {
+export default function SportsCar({ input, paused, resetToken, onTelemetry, onReady, bodyRef, steeringRef }: Props) {
   const { world } = useRapier()
   const body = bodyRef
   const visual = useRef<Group>(null)
@@ -161,11 +161,12 @@ export default function SportsCar({ input, paused, resetToken, onTelemetry, body
       controller.setWheelSideFrictionStiffness(index, tune.wheel.sideGrip)
     }
     vehicle.current = controller
+    onReady()
     return () => {
       world.removeVehicleController(controller)
       if (vehicle.current === controller) vehicle.current = null
     }
-  }, [body, world])
+  }, [body, onReady, world])
 
   useBeforePhysicsStep((stepWorld) => {
     const car = body.current

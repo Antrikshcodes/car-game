@@ -21,7 +21,9 @@ Vite prints the local URL after the server starts. Use a modern desktop browser 
 | D / → | Steer right |
 | Space | Handbrake and reduce rear grip |
 | Shift | Temporary acceleration boost |
-| C | Switch close/wide chase camera |
+| C | Cycle standard, close, wide, and cockpit cameras |
+| G | Cycle graphics quality |
+| T | Toggle clear/rainy visuals |
 | R | Reset the car |
 | Esc | Pause/resume |
 | H | Hide/show control guide |
@@ -33,14 +35,26 @@ npm run build
 npm run preview
 ```
 
-The static production site is generated in `dist/`. Import this GitHub repository in Vercel and use the Vite defaults (`npm run build`, output directory `dist`). The game only uses the root route, so no custom rewrite is needed. No environment variables or backend are required.
+The static production site is generated in `dist/`. Vercel settings are:
+
+- Framework preset: Vite
+- Build command: `npm run build`
+- Output directory: `dist`
+- Install command: `npm install`
+- Root directory: repository root
+
+The game only uses the root route, so no custom rewrite or server functions are needed. No environment variables or backend are required. Import `Antrikshcodes/car-game` from the Vercel dashboard, keep the settings above, and deploy. Later pushes to the connected production branch trigger a new deployment.
+
+The start screen loads the 3D scene and Rapier physics only after the player starts. Browser audio is synthesized with Web Audio after that user gesture. Graphics, weather, and audio mix preferences are stored locally in the browser.
 
 ## Project layout
 
 - `src/components/Car` — procedural car model and Rapier driving controller
 - `src/components/Camera` — smoothed chase camera
 - `src/components/Environment` — connected road grid, varied city blocks, parking, instanced street props, and static colliders
-- `src/components/HUD` — speed display, controls, and pause menu
+- `src/components/HUD` — telemetry, minimap, controls, start/pause/settings screens
+- `src/game/audio` — procedural engine, tire, shift, impact, and ambient audio
+- `src/game/telemetry.ts` — throttled vehicle data shared with the interface and audio
 - `src/game/controls` — continuous keyboard input state
 - `src/scenes` — Three.js canvas and Rapier world setup
 

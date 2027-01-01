@@ -13,9 +13,9 @@ import { graphicsConfig, type GraphicsLevel } from '../game/config/graphicsConfi
 import type { DriveInput } from '../game/controls/useDriveInput'
 import type { VehicleTelemetry } from '../game/telemetry'
 
-type Props = { input: React.MutableRefObject<DriveInput>; paused: boolean; cameraMode: CameraMode; recenterToken: number; resetToken: number; onTelemetry: (telemetry: VehicleTelemetry) => void; quality: GraphicsLevel; rainy: boolean }
+type Props = { input: React.MutableRefObject<DriveInput>; paused: boolean; cameraMode: CameraMode; recenterToken: number; resetToken: number; onTelemetry: (telemetry: VehicleTelemetry) => void; onReady: () => void; quality: GraphicsLevel; rainy: boolean }
 
-function World({ input, paused, cameraMode, recenterToken, resetToken, onTelemetry, quality, rainy }: Props) {
+function World({ input, paused, cameraMode, recenterToken, resetToken, onTelemetry, onReady, quality, rainy }: Props) {
   const body = useRef<RapierRigidBody>(null)
   const steering = useRef(0)
   const graphics = graphicsConfig[quality]
@@ -32,7 +32,7 @@ function World({ input, paused, cameraMode, recenterToken, resetToken, onTelemet
     </Environment>}
     <Physics gravity={[0, -9.81, 0]} timeStep={1 / 60} interpolate colliders={false} numSolverIterations={8} numAdditionalFrictionIterations={2} paused={paused}>
       <City wet={rainy} vegetation={graphics.vegetation} />
-      <SportsCar input={input} paused={paused} resetToken={resetToken} onTelemetry={onTelemetry} bodyRef={body} steeringRef={steering} />
+      <SportsCar input={input} paused={paused} resetToken={resetToken} onTelemetry={onTelemetry} onReady={onReady} bodyRef={body} steeringRef={steering} />
       <ChaseCamera target={body} mode={cameraMode} recenterToken={recenterToken} steering={steering} />
     </Physics>
     {graphics.shadows && quality === 'high' && <ContactShadows position={[0, 0.04, 0]} opacity={0.22} scale={18} blur={2.4} far={7} resolution={256} />}
