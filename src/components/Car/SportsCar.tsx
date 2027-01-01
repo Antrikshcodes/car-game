@@ -226,7 +226,9 @@ export default function SportsCar({ input, paused, resetToken, onTelemetry, onRe
     for (let index = 0; index < 4; index += 1) {
       const front = index < 2
       const rear = !front
-      controller.setWheelSteering(index, front ? -steering.current : 0)
+      // Rapier's +Z wheel-forward axis and the car's -Z drive force are opposite;
+      // preserve the visual/game steering sign so powered turns follow the front wheels.
+      controller.setWheelSteering(index, front ? steering.current : 0)
       controller.setWheelEngineForce(index, rear ? -engineForce * 0.5 : 0)
       const serviceBrake = front ? tune.brakes.frontForce : tune.brakes.rearForce
       controller.setWheelBrake(index, brake.current * serviceBrake + (rear ? handbrakeAmount * tune.brakes.handbrakeForce : 0))
