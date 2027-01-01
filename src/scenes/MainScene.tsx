@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { memo, useRef } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { ContactShadows, Environment, Sky } from '@react-three/drei'
 import { Physics } from '@react-three/rapier'
@@ -11,10 +11,11 @@ import Rain from '../components/Environment/Rain'
 import { ACESFilmicToneMapping, PCFSoftShadowMap, SRGBColorSpace } from 'three'
 import { graphicsConfig, type GraphicsLevel } from '../game/config/graphicsConfig'
 import type { DriveInput } from '../game/controls/useDriveInput'
+import type { VehicleTelemetry } from '../game/telemetry'
 
-type Props = { input: React.MutableRefObject<DriveInput>; paused: boolean; cameraMode: CameraMode; recenterToken: number; resetToken: number; onSpeed: (speed: number) => void; quality: GraphicsLevel; rainy: boolean }
+type Props = { input: React.MutableRefObject<DriveInput>; paused: boolean; cameraMode: CameraMode; recenterToken: number; resetToken: number; onTelemetry: (telemetry: VehicleTelemetry) => void; quality: GraphicsLevel; rainy: boolean }
 
-function World({ input, paused, cameraMode, recenterToken, resetToken, onSpeed, quality, rainy }: Props) {
+function World({ input, paused, cameraMode, recenterToken, resetToken, onTelemetry, quality, rainy }: Props) {
   const body = useRef<RapierRigidBody>(null)
   const steering = useRef(0)
   const graphics = graphicsConfig[quality]
@@ -31,7 +32,7 @@ function World({ input, paused, cameraMode, recenterToken, resetToken, onSpeed, 
     </Environment>}
     <Physics gravity={[0, -9.81, 0]} timeStep={1 / 60} interpolate colliders={false} numSolverIterations={8} numAdditionalFrictionIterations={2} paused={paused}>
       <City wet={rainy} vegetation={graphics.vegetation} />
-      <SportsCar input={input} paused={paused} resetToken={resetToken} onSpeed={onSpeed} bodyRef={body} steeringRef={steering} />
+      <SportsCar input={input} paused={paused} resetToken={resetToken} onTelemetry={onTelemetry} bodyRef={body} steeringRef={steering} />
       <ChaseCamera target={body} mode={cameraMode} recenterToken={recenterToken} steering={steering} />
     </Physics>
     {graphics.shadows && quality === 'high' && <ContactShadows position={[0, 0.04, 0]} opacity={0.22} scale={18} blur={2.4} far={7} resolution={256} />}
@@ -39,9 +40,11 @@ function World({ input, paused, cameraMode, recenterToken, resetToken, onSpeed, 
   </>
 }
 
-export default function MainScene(props: Props) {
+function MainScene(props: Props) {
   const graphics = graphicsConfig[props.quality]
   return <Canvas shadows={graphics.shadows} dpr={graphics.dpr} camera={{ position: [0, 5, 10], fov: 62, near: 0.1, far: 220 }} gl={{ antialias: props.quality !== 'low', powerPreference: 'high-performance', toneMapping: ACESFilmicToneMapping, toneMappingExposure: props.rainy ? 0.84 : 0.98 }} onCreated={({ gl }) => { gl.shadowMap.type = PCFSoftShadowMap; gl.outputColorSpace = SRGBColorSpace }} style={{ position: 'absolute', inset: 0 }}>
     <World {...props} />
   </Canvas>
 }
+
+export default memo(MainScene)

@@ -4,9 +4,10 @@ import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, RigidBody, useBeforePhysicsStep, useRapier, type RapierRigidBody } from '@react-three/rapier'
 import type { DynamicRayCastVehicleController } from '@dimforge/rapier3d-compat'
 import type { DriveInput } from '../../game/controls/useDriveInput'
+import type { VehicleTelemetry } from '../../game/telemetry'
 import { vehicleConfig as tune } from '../../game/config/vehicleConfig'
 
-type Props = { input: React.MutableRefObject<DriveInput>; paused: boolean; resetToken: number; onSpeed: (speed: number) => void; bodyRef: React.RefObject<RapierRigidBody>; steeringRef: React.MutableRefObject<number> }
+type Props = { input: React.MutableRefObject<DriveInput>; paused: boolean; resetToken: number; onTelemetry: (telemetry: VehicleTelemetry) => void; bodyRef: React.RefObject<RapierRigidBody>; steeringRef: React.MutableRefObject<number> }
 type ControllerRef = React.MutableRefObject<DynamicRayCastVehicleController | null>
 const paint = '#b93832'
 
@@ -123,7 +124,7 @@ function CarModel({ controller, steering, braking, drift }: { controller: Contro
   </group>
 }
 
-export default function SportsCar({ input, paused, resetToken, onSpeed, bodyRef, steeringRef }: Props) {
+export default function SportsCar({ input, paused, resetToken, onTelemetry, bodyRef, steeringRef }: Props) {
   const { world } = useRapier()
   const body = bodyRef
   const visual = useRef<Group>(null)
@@ -134,6 +135,7 @@ export default function SportsCar({ input, paused, resetToken, onSpeed, bodyRef,
   const braking = useRef(false)
   const drift = useRef(0)
   const speedClock = useRef(0)
+  const collisionSerial = useRef(0)
   const lastReset = useRef(resetToken)
 
   useEffect(() => {
@@ -216,7 +218,26 @@ export default function SportsCar({ input, paused, resetToken, onSpeed, bodyRef,
     controller.updateVehicle(dt)
     speedClock.current += dt
     if (speedClock.current >= 0.1) {
-      onSpeed(Math.abs(controller.currentVehicleSpeed()) * 3.6)
+      const translation = car.translation()
+      const gear = controls.reverse && forwardSpeed < 0.8 ? -1 : speed < 22 ? 1 : speed < 43 ? 2 : speed < 67 ? 3 : speed < 94 ? 4 : speed < 123 ? 5 : 6
+      const gearBase = [0, 24, 45, 69, 96, 125, 158][Math.max(1, gear)]
+      const gearRatio = Math.min(1, speed / gearBase)
+      const rpm = gear === -1
+        ? 900 + Math.min(1, speed / 28) * 4300
+        : 900 + gearRatio * 5050 + Math.max(0, Math.abs(throttle.current)) * 650
+      onTelemetry({
+        speed: Math.abs(controller.currentVehicleSpeed()) * 3.6,
+        rpm: Math.min(7000, rpm),
+        gear,
+        handbrake: controls.handbrake,
+        boost: controls.boost,
+        drifting: drift.current,
+        braking: braking.current,
+        x: translation.x,
+        z: translation.z,
+        yaw,
+        collisionSerial: collisionSerial.current,
+      })
       speedClock.current = 0
     }
   })
@@ -240,7 +261,7 @@ export default function SportsCar({ input, paused, resetToken, onSpeed, bodyRef,
     visual.current.rotation.z += (tiltTarget - visual.current.rotation.z) * 0.12
   })
 
-  return <RigidBody ref={body} colliders={false} position={[-30, 0.8, 0]} mass={tune.mass} linearDamping={tune.body.linearDamping} angularDamping={tune.body.angularDamping} friction={0.1} restitution={0.02} ccd>
+  return <RigidBody ref={body} colliders={false} position={[-30, 0.8, 0]} mass={tune.mass} linearDamping={tune.body.linearDamping} angularDamping={tune.body.angularDamping} friction={0.1} restitution={0.02} ccd onCollisionEnter={() => { collisionSerial.current += 1 }}>
     <CuboidCollider args={[0.91, 0.34, 2.08]} position={[0, 0.02, 0]} friction={0.15} restitution={0.02} />
     <group ref={visual}><CarModel controller={vehicle} steering={steering} braking={braking} drift={drift} /></group>
   </RigidBody>
